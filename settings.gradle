@@ -3,6 +3,14 @@ pluginManagement {
         maven {
             url = uri("./Tools/maven")
         }
+        // Use independent Maven Central mirrors before the default endpoints.
+        // This avoids transient HTTP 429 responses from Maven Central in CI.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
+        maven {
+            url = uri("https://repo.huaweicloud.com/repository/maven/")
+        }
         gradlePluginPortal()
         google()
         mavenCentral()
@@ -28,7 +36,7 @@ include ':baselineprofile'
 def jlatexmathDir = file('TMessagesProj/lib/jlatexmath/jlatexmath')
 if (!jlatexmathDir.exists()) {
     throw new GradleException(
-        "Submodule TMessagesProj/lib/jlatexmath is not checked out.\n" +
+        "Submodule TMessagesProj/lib/jlatexmath is not checked out.\\n" +
         "Run: git submodule update --init --recursive")
 }
 include ':jlatexmath'
@@ -37,19 +45,26 @@ project(':jlatexmath').projectDir = jlatexmathDir
 def mediaSettings = file('TMessagesProj_Modules/media/core_settings.gradle')
 if (!mediaSettings.exists()) {
     throw new GradleException(
-        "Submodule TMessagesProj_Modules/media is not checked out.\n" +
+        "Submodule TMessagesProj_Modules/media is not checked out.\\n" +
         "Run: git submodule update --init --recursive")
 }
 
 dependencyResolutionManagement {
     repositories {
+        // Mirror Maven Central to reduce CI failures caused by HTTP 429 rate limits.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
+        maven {
+            url = uri("https://repo.huaweicloud.com/repository/maven/")
+        }
         google()
         mavenCentral()
     }
 }
 
 gradle.ext.androidxMediaSettingsDir = file('TMessagesProj_Modules/media').getCanonicalPath()
-gradle.ext.androidxMediaModulePrefix = 'TMessagesProj_Modules:media3:media-'
+gradle.ext.androidxMediaModulePrefix = 'TMessagesProj_Modules:media:media-'
 
 def mediaPrefix = ':' + gradle.ext.androidxMediaModulePrefix
 def mediaRoot = 'TMessagesProj_Modules/media/libraries/'
