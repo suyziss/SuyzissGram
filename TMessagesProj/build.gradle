@@ -311,8 +311,15 @@ repositories {
     maven {
         url = uri("$rootDir/Tools/maven")
     }
-    mavenCentral()
+    // Prefer mirrors before Maven Central to reduce CI failures from HTTP 429.
+    maven {
+        url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+    }
+    maven {
+        url = uri("https://repo.huaweicloud.com/repository/maven/")
+    }
     google()
+    mavenCentral()
 }
 
 dependencies {
