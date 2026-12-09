@@ -10,6 +10,12 @@ on:
       - "TMessagesProj/build.gradle"
       - "settings.gradle"
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub release after a successful build"
+        required: true
+        type: boolean
+        default: false
   workflow_run:
     workflows: ["Import upstream and apply SuyzissGram branding"]
     types: [completed]
@@ -93,7 +99,7 @@ jobs:
           retention-days: 14
 
       - name: Publish GitHub release
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v13.2.2-suyziss-beta.1
@@ -101,5 +107,3 @@ jobs:
           prerelease: true
           generate_release_notes: true
           files: TMessagesProj/build/outputs/apk/lite/afat/release/*.apk
-
-# Release build requested for v13.2.2-suyziss-beta.1
