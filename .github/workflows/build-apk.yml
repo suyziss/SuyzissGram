@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/build-apk.yml"
       - "TMessagesProj/jni/third_party/libyuv/LICENSE"
+      - "TMessagesProj/build.gradle"
   workflow_dispatch:
   workflow_run:
     workflows: ["Import upstream and apply SuyzissGram branding"]
