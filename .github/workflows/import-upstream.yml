@@ -6,10 +6,12 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/import-upstream.yml"
+      - ".github/upstream-ref"
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: upstream-import
@@ -35,67 +37,100 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y webp librsvg2-bin rsync
 
-      - name: Clone upstream with submodules
+      - name: Fetch the pinned upstream revision
+        env:
+          UPSTREAM_REPOSITORY: https://github.com/exteraSquad/exteraGram.git
         run: |
-          git clone --depth 1 --recurse-submodules https://github.com/exteraSquad/exteraGram.git /tmp/exteraGram
+          set -euo pipefail
+          UPSTREAM_COMMIT="$(tr -d '[:space:]' < .github/upstream-ref)"
+          if [[ ! "$UPSTREAM_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error:: .github/upstream-ref must contain one full 40-character commit SHA."
+            exit 1
+          fi
 
-      - name: Import source tree
+          git init /tmp/exteraGram
+          git -C /tmp/exteraGram remote add origin "$UPSTREAM_REPOSITORY"
+          git -C /tmp/exteraGram fetch --depth 1 origin "$UPSTREAM_COMMIT"
+          git -C /tmp/exteraGram checkout --detach FETCH_HEAD
+          git -C /tmp/exteraGram submodule update --init --recursive
+          ACTUAL_COMMIT="$(git -C /tmp/exteraGram rev-parse HEAD)"
+          test "$ACTUAL_COMMIT" = "$UPSTREAM_COMMIT"
+          echo "Pinned upstream revision: $ACTUAL_COMMIT"
+
+      - name: Import upstream source without destructive deletion
         run: |
-          rsync -a --delete             --exclude='.git'             --exclude='.github'             --exclude='README.md'             --exclude='LICENSE'             --exclude='ADDITIONAL_TERMS.md'             /tmp/exteraGram/ ./
+          set -euo pipefail
+          # Deliberately do not use rsync --delete. The import is proposed as a PR,
+          # so removals and overwrites are visible and reviewable before reaching main.
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='README.md' \
+            --exclude='LICENSE' \
+            --exclude='ADDITIONAL_TERMS.md' \
+            --exclude='API_KEYS' \
+            --exclude='local.properties' \
+            --exclude='*.jks' \
+            --exclude='*.keystore' \
+            /tmp/exteraGram/ ./
 
       - name: Apply SuyzissGram branding
         shell: bash
         run: |
           python3 - <<'PY'
           import json, pathlib, re, shutil
+          import xml.etree.ElementTree as ET
 
           root = pathlib.Path(".")
-          # Keep upstream package names and identifiers intact to avoid breaking
-          # serialized data, plugin APIs, migrations and third-party integrations.
-          for rel in [
-              "TMessagesProj/src/main/res/values/extera.xml",
-              "TMessagesProj/src/main/res/values-ru/extera.xml",
-          ]:
-              p = root / rel
-              if p.exists():
-                  s = p.read_text(encoding="utf-8")
-                  s = re.sub(r"(?i)exteragram", "SuyzissGram", s)
-                  p.write_text(s, encoding="utf-8")
+          # Replace user-visible upstream branding in Android string resources.
+          # Technical package names, API identifiers and legal attribution are untouched.
+          res = root / "TMessagesProj/src/main/res"
+          if res.exists():
+              for p in res.glob("values*/**/*.xml"):
+                  if p.is_file():
+                      original = p.read_text(encoding="utf-8")
+                      branded = re.sub(r"(?i)exteragram", "SuyzissGram", original)
+                      if branded != original:
+                          p.write_text(branded, encoding="utf-8")
 
-          # Keep only the app's single SuyzissGram launcher icon in the icon picker.
+          # Keep only the SuyzissGram launcher icon in the app icon picker.
           icons = root / "TMessagesProj/appicons"
-          for child in icons.iterdir():
-              if child.is_dir() and child.name != "suyziss":
-                  shutil.rmtree(child)
-          suyziss = icons / "suyziss/default"
-          suyziss.mkdir(parents=True, exist_ok=True)
-          for child in list((icons / "suyziss").iterdir()):
-              if child.is_dir() and child.name != "default":
-                  shutil.rmtree(child)
-          for child in list(suyziss.iterdir()):
-              if child.is_file():
-                  child.unlink()
+          if icons.exists():
+              for child in icons.iterdir():
+                  if child.is_dir() and child.name != "suyziss":
+                      shutil.rmtree(child)
+              suyziss = icons / "suyziss/default"
+              suyziss.mkdir(parents=True, exist_ok=True)
+              for child in list((icons / "suyziss").iterdir()):
+                  if child.is_dir() and child.name != "default":
+                      shutil.rmtree(child)
+              for child in list(suyziss.iterdir()):
+                  if child.is_file():
+                      child.unlink()
 
-          (suyziss / "ic_launcher_foreground.svg").write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 108 108">
-            <path fill="#6D50A4" d="M16.8 55.1c-4.1 0-6.7-2.8-6.7-6.5 0-3.5 2.3-6 5.9-6.9l68.8-17.5c7.2-1.8 10.8 2.1 8.4 9.2L77.5 79.8c-2.2 6.4-6.7 8.1-11.3 3.7l-4.4-4.1c-1.2-1.1-2.4-1.1-3.8-.1l-6.1 4.5c-3.8 2.8-7.4 1.7-8.5-2.7l-3.1-11.8c-.8-2.9-2.4-4.8-5.2-6.1l-12-5.6c-3-1.4-5.1-2.4-6.3-2.5z"/>
-            <path fill="#BFA0DB" d="M29.1 59.5 70.7 44c4.1-1.5 5.1.4 2.3 3.7L53.8 70.3c-2.8 3.2-4.3 6.8-4.7 10.8l-.3 2.5c-.8-1.1-1.2-2.5-1.7-4.4l-2.8-10.4c-.8-2.9-2.4-4.8-5.2-6.1z"/>
-          </svg>""", encoding="utf-8")
+              (suyziss / "ic_launcher_foreground.svg").write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 108 108">
+                <path fill="#6D50A4" d="M16.8 55.1c-4.1 0-6.7-2.8-6.7-6.5 0-3.5 2.3-6 5.9-6.9l68.8-17.5c7.2-1.8 10.8 2.1 8.4 9.2L77.5 79.8c-2.2 6.4-6.7 8.1-11.3 3.7l-4.4-4.1c-1.2-1.1-2.4-1.1-3.8-.1l-6.1 4.5c-3.8 2.8-7.4 1.7-8.5-2.7l-3.1-11.8c-.8-2.9-2.4-4.8-5.2-6.1l-12-5.6c-3-1.4-5.1-2.4-6.3-2.5z"/>
+                <path fill="#BFA0DB" d="M29.1 59.5 70.7 44c4.1-1.5 5.1.4 2.3 3.7L53.8 70.3c-2.8 3.2-4.3 6.8-4.7 10.8l-.3 2.5c-.8-1.1-1.2-2.5-1.7-4.4l-2.8-10.4c-.8-2.9-2.4-4.8-5.2-6.1z"/>
+              </svg>""", encoding="utf-8")
 
-          manifest = {
-            "defaultMonochrome": "none",
-            "icons": [{
-              "id": "default",
-              "resource": "ic_launcher",
-              "component": "DefaultIcon",
-              "title": "SuyzissGram",
-              "background": "#F7E7F8",
-              "round": True,
-              "legacy": True
-            }]
-          }
-          (icons / "icons.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              manifest = {
+                "defaultMonochrome": "none",
+                "icons": [{
+                  "id": "default",
+                  "resource": "ic_launcher",
+                  "component": "DefaultIcon",
+                  "title": "SuyzissGram",
+                  "background": "#F7E7F8",
+                  "round": True,
+                  "legacy": True
+                }]
+              }
+              (icons / "icons.json").write_text(
+                  json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                  encoding="utf-8"
+              )
 
-          # Ensure debug and release variants both use the same branded launcher icon.
+          # Ensure debug and release variants use the branded launcher icon.
           for rel in [
               "TMessagesProj/config/debug/AndroidManifest.xml",
               "TMessagesProj/config/release/AndroidManifest.xml",
@@ -103,38 +138,27 @@ jobs:
               p = root / rel
               if p.exists():
                   s = p.read_text(encoding="utf-8")
-                  s = re.sub(r'android:icon="@mipmap/[^"]+"', 'android:icon="@mipmap/ic_launcher"', s)
-                  s = re.sub(r'android:roundIcon="@mipmap/[^"]+"', 'android:roundIcon="@mipmap/ic_launcher"', s)
+                  s = re.sub(r'android:icon="@mipmap/[^"]+"',
+                             'android:icon="@mipmap/ic_launcher"', s)
+                  s = re.sub(r'android:roundIcon="@mipmap/[^"]+"',
+                             'android:roundIcon="@mipmap/ic_launcher"', s)
                   p.write_text(s, encoding="utf-8")
 
-          # Validate the generated icon registry and edited XML before committing.
-          json.loads((icons / "icons.json").read_text(encoding="utf-8"))
-          import xml.etree.ElementTree as ET
+          # Validate edited XML and the generated icon registry.
+          if icons.exists():
+              json.loads((icons / "icons.json").read_text(encoding="utf-8"))
           for rel in [
-              "TMessagesProj/src/main/res/values/extera.xml",
-              "TMessagesProj/src/main/res/values-ru/extera.xml",
               "TMessagesProj/config/debug/AndroidManifest.xml",
               "TMessagesProj/config/release/AndroidManifest.xml",
           ]:
               p = root / rel
               if p.exists():
                   ET.parse(p)
+          if res.exists():
+              for p in res.glob("values*/**/*.xml"):
+                  if p.is_file():
+                      ET.parse(p)
           PY
-
-      - name: Write API configuration from repository secrets
-        env:
-          TELEGRAM_APP_ID: ${{ secrets.APP_ID }}
-          TELEGRAM_APP_HASH: ${{ secrets.APP_HASH }}
-        run: |
-          if [ -z "$TELEGRAM_APP_ID" ] || [ -z "$TELEGRAM_APP_HASH" ]; then
-            echo "::error::APP_ID and APP_HASH repository secrets must be configured."
-            exit 1
-          fi
-          {
-            printf 'APP_ID=%s\n' "$TELEGRAM_APP_ID"
-            printf 'APP_HASH="%s"\n' "$TELEGRAM_APP_HASH"
-            printf 'MAPS_V2_API=\n'
-          } > API_KEYS
 
       - name: Generate launcher resources (retry transient Maven rate limits)
         continue-on-error: true
@@ -148,16 +172,37 @@ jobs:
               sleep $((attempt * 30))
             fi
           done
-          echo "::warning::Icon resource generation did not complete. Source import and branding will still be committed; retry icon generation after Maven Central rate limits clear."
+          echo "::warning::Icon resource generation did not complete. Retry after Maven Central rate limits clear."
 
-      - name: Commit imported source and branding
+      - name: Create a reviewable import branch and pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          UPSTREAM_COMMIT="$(tr -d '[:space:]' < .github/upstream-ref)"
+          IMPORT_BRANCH="upstream/import-${GITHUB_RUN_ID}"
+          git switch -c "$IMPORT_BRANCH"
           git add -A
           if git diff --cached --quiet; then
-            echo "No source changes to commit."
-          else
-            git commit -m "Import exteraGram source and apply SuyzissGram branding"
-            git push
+            echo "No source changes to propose."
+            exit 0
           fi
+
+          git commit -m "Import exteraGram at ${UPSTREAM_COMMIT} and apply SuyzissGram branding"
+          git push --set-upstream origin "$IMPORT_BRANCH"
+          gh pr create \
+            --base main \
+            --head "$IMPORT_BRANCH" \
+            --title "Import upstream revision ${UPSTREAM_COMMIT:0:12}" \
+            --body "## Upstream import
+
+          - Source: https://github.com/exteraSquad/exteraGram
+          - Pinned commit: ${UPSTREAM_COMMIT}
+          - Branding: SuyzissGram Android string resources and launcher icon.
+
+          This import is intentionally proposed as a pull request. Review the diff before merging; no upstream import is pushed directly to main. The sync does not use rsync --delete.
+
+          Preserve required upstream copyright, license and attribution notices."
