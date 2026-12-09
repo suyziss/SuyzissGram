@@ -99,3 +99,5 @@ jobs:
           prerelease: true
           generate_release_notes: true
           files: TMessagesProj/build/outputs/apk/lite/afat/release/*.apk
+
+# Release build requested for v13.2.2-suyziss-beta.1
