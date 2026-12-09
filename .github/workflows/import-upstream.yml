@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/upstream-ref"
+      - ".github/workflows/import-upstream.yml"
   workflow_dispatch:
 
 permissions:
