@@ -106,7 +106,7 @@ jobs:
                           original = p.read_text(encoding="utf-8")
                       except UnicodeDecodeError:
                           continue
-                      updated = re.sub(r"\\bexteraAppName\\b", "suyzissAppName", original)
+                      updated = re.sub(r"\bexteraAppName\b", "suyzissAppName", original)
                       if updated != original:
                           p.write_text(updated, encoding="utf-8")
 
