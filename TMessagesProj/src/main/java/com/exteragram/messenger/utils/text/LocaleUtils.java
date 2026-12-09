@@ -109,7 +109,7 @@ public class LocaleUtils {
         String title;
         int actionBarTitle = ExteraConfig.getTitleText();
         switch (actionBarTitle) {
-            case 0 -> title = LocaleController.getString(R.string.exteraAppName);
+            case 0 -> title = LocaleController.getString(R.string.suyzissAppName);
             case 3 -> title = LocaleController.getString(R.string.FilterChats);
             default -> {
                 TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
@@ -268,7 +268,7 @@ public class LocaleUtils {
 
     public static String getAppName() {
         try {
-            return ApplicationLoader.applicationContext.getString(R.string.exteraAppName);
+            return ApplicationLoader.applicationContext.getString(R.string.suyzissAppName);
         } catch (Exception e) {
             return "exteraGram";
         }

@@ -53,8 +53,6 @@ apply plugin: 'com.google.firebase.crashlytics'
 apply plugin: 'androidx.baselineprofile'
 
 def isPmBuild = "false"
-def releaseKeystoreFile = file("config/suyzissgram-release.jks")
-def hasReleaseSigning = releaseKeystoreFile.exists() && localProperties.getProperty("SIGNING_KEY_STORE_PASSWORD") && localProperties.getProperty("SIGNING_KEY_ALIAS") && localProperties.getProperty("SIGNING_KEY_PASSWORD")
 def abiConfig = [
         armv7: ['armeabi-v7a', 1, 'armeabi-v7a'],
         x86  : ['x86', 2, 'x86'],
@@ -110,11 +108,11 @@ android {
 
         // Obtain your own keys at: https://core.telegram.org/api/obtaining_api_id
         buildConfigField 'int', 'APP_ID', localProperties.getProperty("APP_ID", "0")
-        buildConfigField 'String', 'APP_HASH', localProperties.getProperty("APP_HASH", '\"\"')
+        buildConfigField 'String', 'APP_HASH', localProperties.getProperty("APP_HASH", '""')
         buildConfigField 'boolean', 'DEBUG_PRIVATE_VERSION', 'false'
 
         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
-        resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API", '\"\"')
+        resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API", '""')
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
         multiDexEnabled = true
@@ -160,7 +158,7 @@ android {
 
     signingConfigs {
         release {
-            if (hasReleaseSigning) { storeFile releaseKeystoreFile }
+            storeFile file("config/exteraGram.jks")
             storePassword localProperties.getProperty("SIGNING_KEY_STORE_PASSWORD")
             keyAlias localProperties.getProperty("SIGNING_KEY_ALIAS")
             keyPassword localProperties.getProperty("SIGNING_KEY_PASSWORD")
@@ -181,7 +179,7 @@ android {
         debug {
             debuggable false
             jniDebuggable false
-            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled false
             shrinkResources false
             multiDexEnabled true
@@ -299,7 +297,7 @@ androidComponents {
         def baseVersionCode = android.defaultConfig.versionCode
 
         variant.outputs.each { output ->
-            output.outputFileName.set("SuyzissGram-${appTypeFlavorName}-${buildTypePrefix}${abi}-${formattedDate}.apk")
+            output.outputFileName.set("exteraGram-${appTypeFlavorName}-${buildTypePrefix}${abi}-${formattedDate}.apk")
             output.versionCode.set(baseVersionCode * (isPmBuild == "true" ? 100 : 10) + abiVersionCode)
         }
     }
