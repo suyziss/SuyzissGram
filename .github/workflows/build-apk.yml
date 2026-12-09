@@ -8,6 +8,7 @@ on:
       - "TMessagesProj/config/release/AndroidManifest.xml"
       - "TMessagesProj/jni/third_party/libyuv/LICENSE"
       - "TMessagesProj/build.gradle"
+      - "settings.gradle"
   workflow_dispatch:
   workflow_run:
     workflows: ["Import upstream and apply SuyzissGram branding"]
