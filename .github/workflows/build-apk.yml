@@ -1,6 +1,11 @@
 name: Build SuyzissGram APK
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
   workflow_run:
     workflows: ["Import upstream and apply SuyzissGram branding"]
     types: [completed]
@@ -10,7 +15,7 @@ permissions:
 
 jobs:
   build-apk:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: \${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -49,17 +54,17 @@ jobs:
 
       - name: Configure Telegram API
         env:
-          TELEGRAM_APP_ID: ${{ secrets.APP_ID }}
-          TELEGRAM_APP_HASH: ${{ secrets.APP_HASH }}
+          TELEGRAM_APP_ID: \${{ secrets.APP_ID }}
+          TELEGRAM_APP_HASH: \${{ secrets.APP_HASH }}
         run: |
           if [ -z "$TELEGRAM_APP_ID" ] || [ -z "$TELEGRAM_APP_HASH" ]; then
             echo "::error::APP_ID and APP_HASH repository secrets must be configured."
             exit 1
           fi
           {
-            printf 'APP_ID=%s\\n' "$TELEGRAM_APP_ID"
-            printf 'APP_HASH="%s"\\n' "$TELEGRAM_APP_HASH"
-            printf 'MAPS_V2_API=\\n'
+            printf 'APP_ID=%s\n' "$TELEGRAM_APP_ID"
+            printf 'APP_HASH="%s"\n' "$TELEGRAM_APP_HASH"
+            printf 'MAPS_V2_API=\n'
           } > API_KEYS
 
       - name: Build universal Lite release APK
