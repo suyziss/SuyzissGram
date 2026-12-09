@@ -110,6 +110,18 @@ jobs:
                       if updated != original:
                           p.write_text(updated, encoding="utf-8")
 
+          # Make optional API credentials safe for CI/resource-generation tasks.
+          build_gradle = root / "TMessagesProj/build.gradle"
+          if build_gradle.exists():
+              source = build_gradle.read_text(encoding="utf-8")
+              source = source.replace('localProperties.getProperty("APP_ID")',
+                                      'localProperties.getProperty("APP_ID", "0")')
+              source = source.replace('localProperties.getProperty("APP_HASH")',
+                                      'localProperties.getProperty("APP_HASH", \'""\')')
+              source = source.replace('localProperties.getProperty("MAPS_V2_API")',
+                                      'localProperties.getProperty("MAPS_V2_API", \'""\')')
+              build_gradle.write_text(source, encoding="utf-8")
+
           # Keep only the SuyzissGram launcher icon in the app icon picker.
           icons = root / "TMessagesProj/appicons"
           if icons.exists():
@@ -210,7 +222,7 @@ jobs:
 
           git commit -m "Import exteraGram at ${UPSTREAM_COMMIT} and apply SuyzissGram branding"
           git push --set-upstream origin "$IMPORT_BRANCH"
-          gh pr create \
+          if ! gh pr create \
             --base main \
             --head "$IMPORT_BRANCH" \
             --title "Import upstream revision ${UPSTREAM_COMMIT:0:12}" \
@@ -222,4 +234,7 @@ jobs:
 
           This import is intentionally proposed as a pull request. Review the diff before merging; no upstream import is pushed directly to main. The sync does not use rsync --delete.
 
-          Preserve required upstream copyright, license and attribution notices."
+          Preserve required upstream copyright, license and attribution notices."; then
+            echo "::warning::GitHub Actions token cannot create pull requests. Branch was pushed; create the PR manually:"
+            echo "https://github.com/${GITHUB_REPOSITORY}/compare/main...${IMPORT_BRANCH}?expand=1"
+          fi
