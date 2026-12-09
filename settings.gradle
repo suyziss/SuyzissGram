@@ -96,4 +96,5 @@ def mediaRoot = 'TMessagesProj_Modules/media/libraries/'
                 .relativize(file('TMessagesProj/gradle/media-library.gradle').toPath()).toString()
     }
 }
+include ':TMessagesProj_Modules:media3'
 project(':TMessagesProj_Modules:media3').projectDir = file(mediaRoot)
