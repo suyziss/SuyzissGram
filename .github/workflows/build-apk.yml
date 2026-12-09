@@ -1,0 +1,59 @@
+name: Build SuyzissGram APK
+
+on:
+  workflow_run:
+    workflows: ["Import upstream and apply SuyzissGram branding"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout imported source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and CMake
+        run: |
+          sdkmanager "ndk;29.0.14206865" "cmake;4.0.0" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Configure Telegram API
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          if [ -z "$TELEGRAM_APP_ID" ] || [ -z "$TELEGRAM_APP_HASH" ]; then
+            echo "::error::APP_ID and APP_HASH repository secrets must be configured."
+            exit 1
+          fi
+          {
+            printf 'APP_ID=%s\n' "$TELEGRAM_APP_ID"
+            printf 'APP_HASH="%s"\n' "$TELEGRAM_APP_HASH"
+            printf 'MAPS_V2_API=\n'
+          } > API_KEYS
+
+      - name: Build universal Lite release APK
+        run: ./gradlew :TMessagesProj:assembleLiteAfatRelease --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuyzissGram-universal-release
+          path: TMessagesProj/build/outputs/apk/lite/afat/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
