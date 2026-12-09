@@ -53,13 +53,13 @@ jobs:
 
       - name: Install compatible CMake
         run: |
-          sdkmanager --list | grep -E '^[[:space:]]*cmake;[0-9]' | sed 's/^[[:space:]]*//' | sort -V | tail -n 1 | while read package; do
-            if [ -z "$package" ]; then
-              echo "::error::No compatible CMake package found."
-              exit 1
-            fi
-            sdkmanager --install "$package"
-          done
+          CMAKE_PACKAGE="$(sdkmanager --list | awk '/^[[:space:]]*cmake;[0-9]/ {print $1}' | sort -V | tail -n 1)"
+          if [ -z "$CMAKE_PACKAGE" ]; then
+            echo "::error::No compatible CMake package found."
+            exit 1
+          fi
+          echo "Installing $CMAKE_PACKAGE"
+          sdkmanager --install "$CMAKE_PACKAGE"
 
       - name: Configure Telegram API
         env:
