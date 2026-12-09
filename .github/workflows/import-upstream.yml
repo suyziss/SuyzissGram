@@ -121,16 +121,20 @@ jobs:
                   ET.parse(p)
           PY
 
-      - name: Provide build-time API placeholders
+      - name: Write API configuration from repository secrets
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.APP_HASH }}
         run: |
-          # These values allow Gradle configuration and resource generation.
-          # Replace them with your own Telegram API credentials before publishing
-          # a usable APK. Placeholder credentials do not enable Telegram login.
-          cat > API_KEYS <<'EOF'
-          APP_ID=1
-          APP_HASH="SuyzissGram_API_HASH_NOT_CONFIGURED"
-          MAPS_V2_API=
-          EOF
+          if [ -z "$TELEGRAM_APP_ID" ] || [ -z "$TELEGRAM_APP_HASH" ]; then
+            echo "::error::APP_ID and APP_HASH repository secrets must be configured."
+            exit 1
+          fi
+          {
+            printf 'APP_ID=%s\n' "$TELEGRAM_APP_ID"
+            printf 'APP_HASH="%s"\n' "$TELEGRAM_APP_HASH"
+            printf 'MAPS_V2_API=\n'
+          } > API_KEYS
 
       - name: Generate launcher resources (retry transient Maven rate limits)
         continue-on-error: true
