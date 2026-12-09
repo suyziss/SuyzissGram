@@ -12,6 +12,9 @@ jobs:
   build-apk:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout imported source
         uses: actions/checkout@v4
@@ -25,12 +28,24 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK and CMake
+      - name: Locate Android SDK manager
         run: |
-          sdkmanager "ndk;29.0.14206865" "cmake;4.0.0" "platforms;android-36" "build-tools;36.0.0"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::Android SDK command-line tools were not found on the runner."
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "Using SDK manager: $SDKMANAGER"
+
+      - name: Accept Android SDK licenses and install build packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "ndk;29.0.14206865" \
+            "cmake;4.0.0" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
       - name: Configure Telegram API
         env:
@@ -42,9 +57,9 @@ jobs:
             exit 1
           fi
           {
-            printf 'APP_ID=%s\n' "$TELEGRAM_APP_ID"
-            printf 'APP_HASH="%s"\n' "$TELEGRAM_APP_HASH"
-            printf 'MAPS_V2_API=\n'
+            printf 'APP_ID=%s\\n' "$TELEGRAM_APP_ID"
+            printf 'APP_HASH="%s"\\n' "$TELEGRAM_APP_HASH"
+            printf 'MAPS_V2_API=\\n'
           } > API_KEYS
 
       - name: Build universal Lite release APK
