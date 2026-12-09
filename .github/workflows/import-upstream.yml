@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/import-upstream.yml"
       - ".github/upstream-ref"
   workflow_dispatch:
 
@@ -86,12 +85,30 @@ jobs:
           # Technical package names, API identifiers and legal attribution are untouched.
           res = root / "TMessagesProj/src/main/res"
           if res.exists():
-              for p in res.glob("values*/**/*.xml"):
+              for p in list(res.glob("values*/**/*.xml")):
                   if p.is_file():
                       original = p.read_text(encoding="utf-8")
                       branded = re.sub(r"(?i)exteragram", "SuyzissGram", original)
+                      branded = re.sub(r"(?i)exteraAppName", "suyzissAppName", branded)
                       if branded != original:
                           p.write_text(branded, encoding="utf-8")
+                      # The old filename is not needed once the resource key is renamed.
+                      if p.name == "extera.xml":
+                          p.replace(p.with_name("suyziss.xml"))
+
+          # Update references to the renamed Android string resource throughout source files.
+          project = root / "TMessagesProj"
+          text_suffixes = {".xml", ".java", ".kt", ".gradle", ".kts", ".properties"}
+          if project.exists():
+              for p in project.rglob("*"):
+                  if p.is_file() and p.suffix in text_suffixes:
+                      try:
+                          original = p.read_text(encoding="utf-8")
+                      except UnicodeDecodeError:
+                          continue
+                      updated = re.sub(r"\\bexteraAppName\\b", "suyzissAppName", original)
+                      if updated != original:
+                          p.write_text(updated, encoding="utf-8")
 
           # Keep only the SuyzissGram launcher icon in the app icon picker.
           icons = root / "TMessagesProj/appicons"
