@@ -121,8 +121,19 @@ jobs:
                   ET.parse(p)
           PY
 
-      - name: Generate launcher resources
-        run: ./gradlew :TMessagesProj:generateAppIcons --no-daemon
+      - name: Generate launcher resources (retry transient Maven rate limits)
+        continue-on-error: true
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Icon generation attempt $attempt/4"
+            if ./gradlew :TMessagesProj:generateAppIcons --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          echo "::warning::Icon resource generation did not complete. Source import and branding will still be committed; retry icon generation after Maven Central rate limits clear."
 
       - name: Commit imported source and branding
         run: |
