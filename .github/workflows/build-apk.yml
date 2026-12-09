@@ -48,9 +48,18 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install \
             "ndk;29.0.14206865" \
-            "cmake;4.0.0" \
             "platforms;android-36" \
             "build-tools;36.0.0"
+
+      - name: Install compatible CMake
+        run: |
+          sdkmanager --list | grep -E '^[[:space:]]*cmake;[0-9]' | sed 's/^[[:space:]]*//' | sort -V | tail -n 1 | while read package; do
+            if [ -z "$package" ]; then
+              echo "::error::No compatible CMake package found."
+              exit 1
+            fi
+            sdkmanager --install "$package"
+          done
 
       - name: Configure Telegram API
         env:
