@@ -1,0 +1,14 @@
+{
+  "defaultMonochrome": "none",
+  "icons": [
+    {
+      "id": "default",
+      "resource": "ic_launcher",
+      "component": "DefaultIcon",
+      "title": "SuyzissGram",
+      "background": "#F7E7F8",
+      "round": true,
+      "legacy": true
+    }
+  ]
+}
