@@ -121,6 +121,17 @@ jobs:
                   ET.parse(p)
           PY
 
+      - name: Provide build-time API placeholders
+        run: |
+          # These values allow Gradle configuration and resource generation.
+          # Replace them with your own Telegram API credentials before publishing
+          # a usable APK. Placeholder credentials do not enable Telegram login.
+          cat > API_KEYS <<'EOF'
+          APP_ID=1
+          APP_HASH="SuyzissGram_API_HASH_NOT_CONFIGURED"
+          MAPS_V2_API=
+          EOF
+
       - name: Generate launcher resources (retry transient Maven rate limits)
         continue-on-error: true
         run: |
