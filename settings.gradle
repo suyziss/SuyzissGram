@@ -64,7 +64,8 @@ dependencyResolutionManagement {
 }
 
 gradle.ext.androidxMediaSettingsDir = file('TMessagesProj_Modules/media').getCanonicalPath()
-gradle.ext.androidxMediaModulePrefix = 'TMessagesProj_Modules:media:media-'
+// Keep the Media3 subprojects under the namespace expected by TMessagesProj/build.gradle.
+gradle.ext.androidxMediaModulePrefix = 'TMessagesProj_Modules:media3:media-'
 
 def mediaPrefix = ':' + gradle.ext.androidxMediaModulePrefix
 def mediaRoot = 'TMessagesProj_Modules/media/libraries/'
@@ -97,4 +98,4 @@ def mediaRoot = 'TMessagesProj_Modules/media/libraries/'
     }
 }
 include ':TMessagesProj_Modules:media3'
-project(':TMessagesProj_Modules:media3').projectDir = file(mediaRoot)
+project(':TMessagesProj_Modules:media3').projectDir = file('TMessagesProj_Modules/media')
