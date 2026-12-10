@@ -67,8 +67,20 @@ jobs:
           sdkmanager --install \
             "ndk;29.0.14206865" \
             "platforms;android-36" \
-            "platforms;android-37" \
+            "platforms;android-37.0" \
             "build-tools;36.0.0"
+
+      - name: Add Android SDK 37 compatibility path
+        run: |
+          SDK_PLATFORM="$ANDROID_HOME/platforms/android-37.0"
+          if [ ! -d "$SDK_PLATFORM" ]; then
+            echo "::error::Android SDK Platform 37.0 was not installed."
+            exit 1
+          fi
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
+          test -d "$ANDROID_HOME/platforms/android-37"
 
       - name: Install compatible CMake
         run: |
