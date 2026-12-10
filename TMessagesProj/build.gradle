@@ -200,7 +200,9 @@ android {
 
         release {
             jniDebuggable false
-            signingConfig signingConfigs.release
+            // Use the private release key when configured; otherwise sign CI artifacts
+            // with the debug key so they remain installable but are not production-signed.
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
