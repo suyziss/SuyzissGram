@@ -30,6 +30,11 @@ on:
 permissions:
   contents: write
 
+# Keep only the newest APK build for a branch to avoid wasting runners on stale commits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
