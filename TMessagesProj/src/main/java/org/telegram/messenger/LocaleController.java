@@ -1619,7 +1619,7 @@ public class LocaleController {
     }
 
     private static boolean isAppNameResource(String key, int res) {
-        if (res == R.string.AppName || res == R.string.AppNameBeta || res == R.string.exteraAppName) {
+        if (res == R.string.AppName || res == R.string.AppNameBeta || res == R.string.suyzissAppName) {
             return true;
         }
         return key != null && key.contains("AppName");
