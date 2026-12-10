@@ -16,9 +16,16 @@ gradlePlugin {
 }
 
 repositories {
+    // buildSrc is an independent Gradle build; keep its repositories resilient too.
+    maven {
+        url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+    }
+    maven {
+        url = uri("https://repo.huaweicloud.com/repository/maven/")
+    }
     google()
-    mavenCentral()
     gradlePluginPortal()
+    mavenCentral()
 }
 
 dependencies {
