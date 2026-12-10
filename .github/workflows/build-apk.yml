@@ -163,14 +163,17 @@ jobs:
           exit 1
 
       - name: Verify APK integrity and signature
+        shell: bash
         run: |
-          shopt -s nullglob
-          APK_FILES=(TMessagesProj/build/outputs/apk/lite/afat/release/*.apk)
+          mapfile -t APK_FILES < <(find TMessagesProj/build/outputs/apk -type f -name '*.apk' -print)
           if [ "${#APK_FILES[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one universal Lite release APK; found ${#APK_FILES[@]}."
+            echo "::error::Expected exactly one APK from assembleLiteAfatRelease; found ${#APK_FILES[@]}."
+            printf '%s\\n' "${APK_FILES[@]}"
             exit 1
           fi
           APK="${APK_FILES[0]}"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          echo "Found APK: $APK"
           unzip -t "$APK" >/dev/null
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
@@ -180,7 +183,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SuyzissGram-universal-release
-          path: TMessagesProj/build/outputs/apk/lite/afat/release/*.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
 
@@ -192,4 +195,4 @@ jobs:
           name: SuyzissGram v13.2.2-suyziss-beta.1
           prerelease: true
           generate_release_notes: true
-          files: TMessagesProj/build/outputs/apk/lite/afat/release/*.apk
+          files: ${{ env.APK_PATH }}
