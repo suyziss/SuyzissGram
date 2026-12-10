@@ -5,10 +5,17 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-apk.yml"
-      - "TMessagesProj/config/release/AndroidManifest.xml"
-      - "TMessagesProj/jni/third_party/libyuv/LICENSE"
-      - "TMessagesProj/build.gradle"
+      - ".gitmodules"
+      - "build.gradle"
+      - "buildSrc/**"
+      - "gradle/**"
+      - "gradle.properties"
       - "settings.gradle"
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "TMessagesProj/**"
+      - "TMessagesProj_Modules/**"
+      - "Tools/maven/**"
   workflow_dispatch:
     inputs:
       publish_release:
@@ -60,6 +67,7 @@ jobs:
           sdkmanager --install \
             "ndk;29.0.14206865" \
             "platforms;android-36" \
+            "platforms;android-37" \
             "build-tools;36.0.0"
 
       - name: Install compatible CMake
@@ -88,7 +96,28 @@ jobs:
           } > API_KEYS
 
       - name: Build universal Lite release APK
-        run: ./gradlew :TMessagesProj:assembleLiteAfatRelease --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt/3"
+            ./gradlew :TMessagesProj:assembleLiteAfatRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+            build_status=${PIPESTATUS[0]}
+
+            if [ "$build_status" -eq 0 ]; then
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 3 ] && grep -Eqi 'Received status code (429|5[0-9]{2})|HTTP (429|5[0-9]{2})|timed out|Connection reset|Temporary failure in name resolution' gradle-build.log; then
+              delay=$((attempt * 30))
+              echo "::warning::Transient dependency or network error. Retrying in $delay seconds."
+              sleep "$delay"
+              continue
+            fi
+
+            exit "$build_status"
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
