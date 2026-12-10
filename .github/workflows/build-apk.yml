@@ -96,6 +96,11 @@ jobs:
         env:
           TELEGRAM_APP_ID: ${{ secrets.APP_ID }}
           TELEGRAM_APP_HASH: ${{ secrets.APP_HASH }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
           if [ -z "$TELEGRAM_APP_ID" ] || [ -z "$TELEGRAM_APP_HASH" ]; then
             echo "::error::APP_ID and APP_HASH repository secrets must be configured."
@@ -106,6 +111,27 @@ jobs:
             printf 'APP_HASH="%s"\n' "$TELEGRAM_APP_HASH"
             printf 'MAPS_V2_API=\n'
           } > API_KEYS
+
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            if [ -z "$RELEASE_KEYSTORE_PASSWORD" ] || [ -z "$RELEASE_KEY_ALIAS" ] || [ -z "$RELEASE_KEY_PASSWORD" ]; then
+              echo "::error::All release signing secrets must be configured together."
+              exit 1
+            fi
+            mkdir -p TMessagesProj/config
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > TMessagesProj/config/suyzissgram-release.jks
+            if [ ! -s TMessagesProj/config/suyzissgram-release.jks ]; then
+              echo "::error::The release keystore could not be decoded."
+              exit 1
+            fi
+            {
+              printf 'SIGNING_KEY_STORE_PASSWORD=%s\n' "$RELEASE_KEYSTORE_PASSWORD"
+              printf 'SIGNING_KEY_ALIAS=%s\n' "$RELEASE_KEY_ALIAS"
+              printf 'SIGNING_KEY_PASSWORD=%s\n' "$RELEASE_KEY_PASSWORD"
+            } >> API_KEYS
+          elif [ "$PUBLISH_RELEASE" = "true" ]; then
+            echo "::error::Publishing requires RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD secrets."
+            exit 1
+          fi
 
       - name: Build universal Lite release APK
         shell: bash
@@ -130,6 +156,20 @@ jobs:
             exit "$build_status"
           done
           exit 1
+
+      - name: Verify APK integrity and signature
+        run: |
+          shopt -s nullglob
+          APK_FILES=(TMessagesProj/build/outputs/apk/lite/afat/release/*.apk)
+          if [ "${#APK_FILES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one universal Lite release APK; found ${#APK_FILES[@]}."
+            exit 1
+          fi
+          APK="${APK_FILES[0]}"
+          unzip -t "$APK" >/dev/null
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep '^package:'
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
